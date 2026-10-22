@@ -198,12 +198,66 @@ CHIRPS, MODIS e INUMET. Los conteos verificables estan en
 `evidencia/logs/metricas_carga_fuentes_final.md` y en los logs de carga local
 `evidencia/logs/carga_completa_postgres_conteos.log`.
 
+## Dashboard unificado LIDIA + PAA — inicio local
+
+La aplicación reúne **LIDIA — Análisis ambiental** (sus cinco secciones SQL) y
+**PAA — Aprendizaje automático** (predicción, ejemplos históricos y evaluación).
+
+Con Docker activo, ejecutar desde una terminal normal:
+
+```sh
+cd '/home/pepo/Datos completos/Proyecto-LIDIA-ec3-pedro'
+sh scripts/run_dashboard_unificado.sh --start-postgres
+```
+
+Abrir **http://127.0.0.1:8503**. El comando inicia únicamente el PostgreSQL
+existente, conservando su volumen, y luego Streamlit. Mantener abierta esa
+terminal mientras se usa la aplicación. No ejecuta ETL ni recrea bases.
+
+El entorno aislado está en `~/.venvs/lidia-paa-dashboard`. En esta máquina,
+el script utiliza el runtime Flatpak del editor cuando el intérprete Python
+no está disponible directamente en el host. PAA lee sus recursos originales
+desde `/home/pepo/Materias/PAA` (configurable mediante `PAA_ROOT`).
+
+Si aparece **`Port 8503 is not available`**, puede haber una instancia activa:
+abrir primero la URL anterior. Para iniciar otra en un puerto diferente:
+
+```sh
+DASHBOARD_PORT=8504 sh scripts/run_dashboard_unificado.sh --start-postgres
+```
+
+En ese caso abrir **http://127.0.0.1:8504**.
+
+Comprobar PostgreSQL desde otra terminal en la raíz del proyecto:
+
+```sh
+sh scripts/run_dashboard_unificado.sh --postgres-status
+sh scripts/run_dashboard_unificado.sh --verify-postgres
+```
+
+Para detener Streamlit, usar **Ctrl+C** en la terminal que lo inició. PostgreSQL
+permanece activo; para detenerlo de forma ordenada, conservando el volumen:
+
+```sh
+sh scripts/run_dashboard_unificado.sh --postgres-stop
+```
+
+Después de reiniciar la computadora, activar Docker y repetir el comando de
+inicio. No se configuró arranque automático permanente. MongoDB y el ETL no
+son necesarios para estas dos pantallas; PAA también funciona sin PostgreSQL.
+
+Ver [la guía de integración](docs/integracion_paa/README.md) y
+[la operación de PostgreSQL y sus pendientes](docs/integracion_paa/POSTGRES_LOCAL.md).
+La validación local de integración y filtros reales registra **17 pruebas
+aprobadas**; este resultado es independiente del registro histórico de tests
+EC3 mencionado más abajo.
+
 ## Tests, Dashboard Y Trazabilidad Analitica
 
 ```bash
 python3 -m compileall -q .
 python3 -m pytest -q tests
-streamlit run dashboard/streamlit_app.py
+sh scripts/run_dashboard_unificado.sh --start-postgres
 ```
 
 La evidencia vigente del repositorio registra **43 tests aprobados**. Los tests
@@ -211,7 +265,7 @@ verifican normalizacion, calidad de datos, restricciones de pais, INUMET solo
 Uruguay, tratamiento de `brillo_termico`, CDC, idempotencia, asociacion
 Haversine, preparacion de datasets y coherencia del dashboard.
 
-El dashboard consulta exclusivamente PostgreSQL y organiza la lectura en torno
+El área LIDIA del dashboard consulta exclusivamente PostgreSQL y organiza la lectura en torno
 a diez preguntas analiticas. Uruguay queda como foco principal; Argentina y
 Brasil se mantienen como contexto comparativo. Las secciones consultan vistas
 del esquema `dw`, incluyendo:

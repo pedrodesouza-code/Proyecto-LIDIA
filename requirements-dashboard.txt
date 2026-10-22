@@ -1,0 +1,14 @@
+# Entorno exclusivo de la UI unificada; no sustituye requisitos del ETL.
+streamlit==1.57.0
+pandas==3.0.1
+numpy==2.4.3
+pyarrow==23.0.1
+scikit-learn==1.8.0
+scipy==1.17.1
+joblib==1.5.3
+altair==6.1.0
+plotly==6.3.1
+psycopg2-binary==2.9.12
+python-dotenv==1.2.2
+pymongo==4.17.0
+pytest==9.0.2

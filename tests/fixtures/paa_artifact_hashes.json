@@ -1,0 +1,11 @@
+{
+  "artifacts/modelo_final.joblib": "553597e3448a64bd1922012fde856c55b3f00a65d31e20ac57c78b010d4f5582",
+  "artifacts/metadata_modelo.json": "86d8c31b9b68e962f28aefcae8871a81fb0a963b17a6f426041bad6b5ba1f1c9",
+  "app/demo_examples.parquet": "fbe3c4a22ba46ab26136af118387e8940a8233ac1d3e617fd7f11741208b37ca",
+  "data/processed/modelado/dataset_niveles_actividad_firms.parquet": "f3e61b15f0f680d3c179cb4831c20c9d06b7b5ae8ac3136ad91e2f772cd60aec",
+  "data/processed/modelado/dataset_modelado_nivel_actividad_firms.parquet": "74eb8f13fe109a0d999a6316a8bbf4b8d2d32ecaa7cc7d1257097aecbc292410",
+  "data/processed/modelado/splits/train_keys.parquet": "b03a934af04cc29fa7eb25c2f51d88a7025de98843fc1edd93638fa6c4cfa6eb",
+  "data/processed/modelado/splits/test_keys.parquet": "e7ac62bc1cd276d9767e64168b054fa68354153a94541846be23555f9b5b8db1",
+  "data/processed/modelado/splits/validation_keys.parquet": "79aa76b0e6f3aadd4dab72ab78210ba038780e794cf4d33bbc94b715edfc8b2c",
+  "data/processed/modelado/splits/splits_metadata.json": "27b0397552eec1b496ea8ac7cd033a257ec2883d92eb3b88caaa635b622b13ca"
+}

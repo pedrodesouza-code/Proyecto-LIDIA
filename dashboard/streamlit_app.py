@@ -11,11 +11,13 @@ import streamlit as st
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from config.settings import PG_CONFIG
+from dashboard.widget_state import persistent_widget
 
 
 @st.cache_data(ttl=300, show_spinner=False)
 def run_query(statement: str, params=()) -> pd.DataFrame:
-    with psycopg2.connect(**PG_CONFIG) as connection:
+    with psycopg2.connect(**PG_CONFIG, connect_timeout=5) as connection:
+        connection.set_session(readonly=True)
         with connection.cursor() as cursor:
             cursor.execute(statement, params)
             columns = [column.name for column in cursor.description]
@@ -259,22 +261,22 @@ with st.sidebar:
     )
     mode = st.radio(
         "Modo de lectura",
-        ["Uruguay en foco", "Comparativo regional"],
+        ["Uruguay en foco", "Comparativo regional"], **persistent_widget("lidia_mode"),
         help="Uruguay es el foco principal. ARG/BRA se mantienen como comparación contextual.",
     )
     selected_manual = st.multiselect(
         "Países para consultas regionales",
-        countries["pais_codigo"].tolist(),
+        countries["pais_codigo"].tolist(), **persistent_widget("lidia_countries"),
         default=["URY"],
     )
     if not selected_manual:
         selected_manual = ["URY"]
     selected = ["URY"] if mode == "Uruguay en foco" else selected_manual
     regional_selected = ["URY", "ARG", "BRA"] if mode == "Uruguay en foco" else selected
-    period = st.slider("Período", 2018, 2025, (2018, 2025))
+    period = st.slider("Período", 2018, 2025, (2018, 2025), **persistent_widget("lidia_period"))
     section = st.radio(
         "Sección analítica",
-        SECTION_OPTIONS,
+        SECTION_OPTIONS, **persistent_widget("lidia_section"),
         help="Cada sección ejecuta solo sus consultas agregadas para reducir tiempos de carga.",
     )
 
