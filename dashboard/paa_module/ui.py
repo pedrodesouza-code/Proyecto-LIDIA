@@ -7,7 +7,8 @@ import streamlit as st
 
 
 from .paths import PAA_ROOT as ROOT
-from .inference import load_metadata, load_model, predict, predict_proba
+from .inference import DEPARTAMENTOS, load_metadata, load_model, outside_training_ranges, predict, predict_proba
+from .class_labels import display_label
 from .visual_style import COLORS
 from .historical_evaluation import TARGET, load_test_examples, evaluate_prediction
 from dashboard.widget_state import persistent_widget
@@ -41,11 +42,15 @@ def historical_examples():
 
 
 def render():
-    metadata, model = resources()
+    try:
+        metadata, model = resources()
+    except (FileNotFoundError, ValueError) as exc:
+        st.error(f"No se pudo cargar el modelo o su metadata: {exc}")
+        st.stop()
     features = metadata["variables"]
 
-    st.title("Nivel estimado de actividad FIRMS")
-    st.caption("Prototipo del Proyecto de Aprendizaje Automático 2026")
+    st.title("Categoría estadística de detecciones FIRMS")
+    st.caption("Prototipo del Proyecto de Aprendizaje Automático 2026. Sin detecciones corresponde a cero y no es un clúster. Clústeres 1–3 ordenados por centroide: 1, 2–4 y 5–173 detecciones; no indican riesgo ni intensidad de incendio.")
     mode = st.radio("Entrada", ["Ejemplo histórico", "Ingreso manual"], horizontal=True, **persistent_widget("paa_mode"))
 
     if mode == "Ejemplo histórico":
@@ -68,7 +73,11 @@ def render():
             **{feature: info[0] for feature, info in FIELD_INFO.items()},
         }), hide_index=True)
     else:
-        references = training_references()
+        try:
+            references = training_references()
+        except (FileNotFoundError, ValueError, KeyError) as exc:
+            st.error(f"No se pudieron cargar las referencias de desarrollo: {exc}")
+            st.stop()
         st.caption("Referencias del ajuste final: train + validation (6.734 filas), sin test. "
                    "Los rangos observados son orientativos y no limitan el ingreso.")
         values = {}
@@ -76,9 +85,7 @@ def render():
             if feature == "departamento":
                 values[feature] = st.selectbox(
                     "Departamento",
-                    ["Artigas", "Canelones", "Cerro Largo", "Colonia", "Durazno", "Flores", "Florida",
-                     "Lavalleja", "Maldonado", "Montevideo", "Paysandú", "Río Negro", "Rivera", "Rocha",
-                     "Salto", "San José", "Soriano", "Tacuarembó", "Treinta y Tres"], **persistent_widget("paa_departamento"),
+                    DEPARTAMENTOS, **persistent_widget("paa_departamento"),
                 )
             elif feature == "mes":
                 values[feature] = st.number_input("Mes", min_value=1, max_value=12, value=1, step=1, **persistent_widget("paa_mes"))
@@ -92,12 +99,20 @@ def render():
         input_data = pd.DataFrame([values])
 
     if st.button("Estimar nivel"):
-        prediction = predict(input_data, model, metadata)[0]
-        probabilities = predict_proba(input_data, model, metadata).iloc[0].rename("Probabilidad")
+        try:
+            prediction = predict(input_data, model, metadata)[0]
+            probabilities = predict_proba(input_data, model, metadata).iloc[0].rename("Probabilidad")
+        except ValueError as exc:
+            st.error(str(exc))
+            st.stop()
         if mode == "Ingreso manual":
+            outside = outside_training_ranges(values, references)
+            if outside:
+                names = ", ".join(FIELD_INFO[field][0] for field in outside)
+                st.warning(f"Fuera del rango observado en desarrollo: {names}. Interpretá la estimación con cautela.")
             st.markdown(
-                f'<div style="border-left:6px solid {COLORS[prediction]};padding:1rem">'
-                f'Nivel de actividad FIRMS estimado: <strong>{prediction}</strong></div>',
+                f'<div style="border-left:6px solid {COLORS[display_label(prediction)]};padding:1rem">'
+                f'Categoría estadística FIRMS estimada: <strong>{display_label(prediction)}</strong></div>',
                 unsafe_allow_html=True,
             )
         if mode == "Ejemplo histórico":
@@ -107,17 +122,18 @@ def render():
             for column, label, value in [(real_col, "Clase real", actual),
                                           (predicted_col, "Clase predicha", prediction)]:
                 column.markdown(
-                    f'<div style="border-left:4px solid {COLORS[value]};padding:0.5rem">'
-                    f'{label}<br><strong>{value}</strong></div>', unsafe_allow_html=True,
+                    f'<div style="border-left:4px solid {COLORS[display_label(value)]};padding:0.5rem">'
+                    f'{label}<br><strong>{display_label(value)}</strong></div>', unsafe_allow_html=True,
                 )
             result = "Correcto" if evaluation["correct"] else "Incorrecto"
             st.write(f"**Evaluación multiclase: {result} — {evaluation['kind']}.**")
             st.caption(evaluation["explanation"])
             presence = "Correcto" if evaluation["presence_correct"] else "Incorrecto"
             st.write(f"**Evaluación binaria de presencia: {presence}.**")
-            st.caption("Presencia agrupa Bajo, Moderado y Alto como actividad. "
+            st.caption("Presencia agrupa Clúster 1, Clúster 2 y Clúster 3 como actividad. "
                        "Puede acertar la presencia y equivocarse en el nivel.")
-        st.caption("Probabilidades estimadas para las cuatro clases")
+        st.caption("Probabilidades estimadas por el clasificador para las cuatro clases (sin calibración adicional)")
+        probabilities.index = probabilities.index.map(display_label)
         chart_data = probabilities.rename_axis("Clase").reset_index()
         chart = alt.Chart(chart_data).mark_bar().encode(
             x=alt.X("Clase:N", sort=list(COLORS)),
@@ -129,5 +145,5 @@ def render():
 
     st.warning(
         "FIRMS representa detecciones térmicas. El resultado estima su nivel de actividad y no confirma "
-        "la ocurrencia de un incendio forestal."
+        "la ocurrencia de un incendio forestal. Usa meteorología de la semana objetivo y clasifica esa misma semana."
     )

@@ -173,13 +173,50 @@ def test_five_real_error_types_in_ui(model_data, no_postgres):
         assert not ui.exception
         text = " ".join(m.value for m in ui.markdown)
         assert kind in text
-        assert predictions[index] in text
-        assert examples.iloc[index][history.TARGET] in text
+        from dashboard.paa_module.class_labels import display_label
+        assert not any(old in text for old in ("Sin actividad", "Bajo", "Moderado", "Alto"))
+        assert display_label(predictions[index]) in text
+        assert display_label(examples.iloc[index][history.TARGET]) in text
         assert "Evaluación binaria de presencia" in text
         chart = ui.get("vega_lite_chart")[0]
         specification = json.loads(chart.proto.spec)
         from dashboard.paa_module.visual_style import COLORS
         assert specification["encoding"]["color"]["scale"] == {"domain": list(COLORS), "range": list(COLORS.values())}
+
+
+
+def test_manual_rejects_invalid_humidity(no_postgres):
+    ui = app().switch_page("pages/paa.py").run(timeout=40)
+    ui.radio(key="_paa_mode").set_value("Ingreso manual").run(timeout=40)
+    ui.number_input(key="_paa_relative_humidity_2m_min_mean_weekly").set_value(101.0)
+    ui.button[0].click().run(timeout=40)
+    assert not ui.exception
+    assert any("humedad relativa" in message.value for message in ui.error)
+    assert not ui.get("vega_lite_chart")
+
+
+def test_missing_model_shows_error(monkeypatch, no_postgres):
+    from dashboard.paa_module import ui as paa_ui
+
+    def missing():
+        raise FileNotFoundError("modelo_final.joblib")
+
+    paa_ui.resources.clear()
+    monkeypatch.setattr(paa_ui, "load_model", missing)
+    ui = app().switch_page("pages/paa.py").run(timeout=40)
+    assert not ui.exception
+    assert any("modelo_final.joblib" in message.value for message in ui.error)
+
+
+@pytest.mark.parametrize("configured", [False, True])
+def test_invalid_paa_root_is_explained(monkeypatch, tmp_path, no_postgres, configured):
+    if configured:
+        monkeypatch.setenv("PAA_ROOT", str(tmp_path))
+    else:
+        monkeypatch.delenv("PAA_ROOT")
+    ui = app().switch_page("pages/paa.py").run(timeout=40)
+    assert not ui.exception
+    assert any("PAA_ROOT" in message.value for message in ui.error)
 
 
 @pytest.mark.parametrize("section", SECTIONS)

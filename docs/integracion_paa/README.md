@@ -1,20 +1,21 @@
 # Dashboard local unificado LIDIA + PAA
 
-## Inicio rápido en esta máquina
+## Inicio rápido
 
 ```sh
-sh '/home/pepo/Datos completos/Proyecto-LIDIA-ec3-pedro/scripts/run_dashboard_unificado.sh' --start-postgres
+PAA_ROOT=/ruta/al/repositorio/PAA sh scripts/run_dashboard_unificado.sh --start-postgres
 ```
 
 Abrir http://127.0.0.1:8503. Las rutas de página son `/lidia` y `/paa`; LIDIA es la página inicial. El proceso permanece en la terminal y se detiene con Ctrl+C. Para otro puerto: `DASHBOARD_PORT=8504 sh scripts/run_dashboard_unificado.sh` desde la raíz del proyecto.
 
-Entorno exclusivo instalado: `/home/pepo/.venvs/lidia-paa-dashboard`, Python 3.13.16. No modifica el entorno ni los requisitos del ETL.
+Entorno de referencia del dashboard: Python 3.13.16 y un entorno virtual dedicado. No modifica el entorno ni los requisitos del ETL.
 
 Comando equivalente dentro del entorno Python 3.13 del editor (desde una terminal normal usar el script anterior):
 
 ```sh
-cd '/home/pepo/Datos completos/Proyecto-LIDIA-ec3-pedro'
-PAA_ROOT=/home/pepo/Materias/PAA /home/pepo/.venvs/lidia-paa-dashboard/bin/python -m streamlit run dashboard/main.py --server.address=127.0.0.1 --server.port=8503 --server.enableCORS=true
+# Desde la raíz de LIDIA.
+export PAA_ROOT=/ruta/al/repositorio/PAA
+"$HOME/.venvs/lidia-paa-dashboard/bin/python" -m streamlit run dashboard/main.py --server.address=127.0.0.1 --server.port=8503 --server.enableCORS=true
 ```
 
 ## Recrear el entorno
@@ -36,7 +37,7 @@ python3.13 -m venv "$HOME/.venvs/lidia-paa-dashboard"
 - `dashboard/paa_module/`: adaptación de los módulos PAA con imports relativos y raíz explícita. Las funciones de inferencia, clasificación de errores y variables se conservan; no hay reentrenamiento ni nuevas métricas.
 - `dashboard/widget_state.py`: separa estado duradero `lidia_*`/`paa_*` de claves temporales de widgets. Conserva filtros y entradas al navegar, sin mezclarlos entre proyectos.
 
-`PAA_ROOT` apunta al proyecto independiente. Por defecto usa `/home/pepo/Materias/PAA`; reiniciar Streamlit si cambia esa raíz o se reemplazan recursos. Los archivos siguientes se leen directamente, sin copiar ni modificar:
+`PAA_ROOT` apunta a la raíz del repositorio independiente, con el contrato de inferencia vigente en `src/inference.py`. Definirlo antes de iniciar el dashboard y reiniciar Streamlit si cambia la raíz o se reemplazan recursos. Si la variable falta, la ruta es inválida o faltan artefactos, la página PAA muestra un mensaje de configuración o carga. La página LIDIA conserva su propio flujo. Los archivos siguientes se leen directamente, sin copiar ni modificar:
 
 - `artifacts/modelo_final.joblib` y `artifacts/metadata_modelo.json`.
 - `data/processed/modelado/dataset_modelado_nivel_actividad_firms.parquet`.
@@ -44,7 +45,7 @@ python3.13 -m venv "$HOME/.venvs/lidia-paa-dashboard"
 
 El modelo se carga sólo al abrir PAA, y se conserva en su caché de recursos. Los ejemplos históricos se cargan en su modo y los rangos train+validation en el modo manual. No se depende de SQL/MongoDB para PAA. La clase real y la fecha nunca se envían como predictores.
 
-La adaptación de código es una instantánea local: cambios futuros del código independiente de PAA no se trasladan automáticamente. Se deben revisar y volver a validar antes de actualizar el módulo integrado. Los hashes de los recursos originales se conservan en `tests/fixtures/paa_artifact_hashes.json`, con rutas relativas y sin datos de configuración privados. Los inventarios completos de la máquina quedan únicamente como evidencia local no publicada.
+La revisión mínima de PAA es `7c5ec46edb6bd184385de3d2bf0364529840a7b3` (cierre técnico de inferencia). También sirve una revisión descendiente compatible. LIDIA carga la API de inferencia directamente desde la copia indicada por `PAA_ROOT`. Verificar la paridad antes de cambiar esa revisión. Los hashes de los recursos originales se conservan en `tests/fixtures/paa_artifact_hashes.json`, con rutas relativas y sin datos de configuración privados. Los inventarios completos de la máquina quedan únicamente como evidencia local no publicada.
 
 ## Datos y bases
 
@@ -55,7 +56,7 @@ Si falla PostgreSQL, se informa sin mostrar datos simulados y sigue disponible l
 ## Pruebas
 
 ```sh
-/home/pepo/.venvs/lidia-paa-dashboard/bin/python -m pytest tests/test_unified_dashboard.py -q -ra
+"$HOME/.venvs/lidia-paa-dashboard/bin/python" -m pytest tests/test_unified_dashboard.py -q -ra
 ```
 
 Las pruebas sin BD fuerzan fallos de conexión explícitos; nunca simulan una conexión exitosa. Las cinco pruebas de gráficas SQL reales se omiten si no responde la conexión configurada. Los resultados de la ejecución inicial se registran en `VALIDACION.md`.
@@ -74,8 +75,16 @@ El script detecta la terminal normal del host y usa el runtime Flatpak si el int
 
 ## Recursos en otra máquina y publicación
 
-Obtener también `kateringonzalez-glitch/Proyecto-AA` y definir `PAA_ROOT` con la raíz de esa copia. El modelo, la metadata, el dataset y las particiones están en ese repositorio; no se duplican en LIDIA. El valor por defecto corresponde exclusivamente a la máquina de desarrollo.
+Obtener también `kateringonzalez-glitch/Proyecto-AA` y definir `PAA_ROOT` con la raíz de esa copia. El modelo, la metadata, el dataset y las particiones están en ese repositorio; no se duplican en LIDIA.
 
 Para un entorno sin Flatpak, crear el venv con Python 3.13, instalar `requirements-dashboard.lock.txt` y definir `DASHBOARD_PYTHON` con su intérprete. Los scripts de PostgreSQL están limitados al contenedor/volumen local existente que describen; no crean la infraestructura de otro servidor.
 
 Las pruebas publicables usan `tests/fixtures/paa_artifact_hashes.json` y `contrato_ec3.json`. `estado_previo.json`, `ESTADO_PREVIO.md`, `integridad.json` y `postgres_verificacion.json` son registros de auditoría locales y no forman parte de la publicación. La comprobación SQL puede repetirse con `--verify-postgres` sin guardar su salida en el repositorio.
+
+### Validación compartida y trazabilidad
+
+El módulo PAA de LIDIA reutiliza la API de la copia indicada por `PAA_ROOT`.
+La presentación traduce las clases mediante sus identificadores internos.
+El fixture actual usa el SHA-256 de la metadata vigente. El anterior
+(`86d8c31b9b68e962f28aefcae8871a81fb0a963b17a6f426041bad6b5ba1f1c9`)
+queda registrado en el fixture de LIDIA en el commit `03b03c6`.

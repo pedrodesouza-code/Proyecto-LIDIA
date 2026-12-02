@@ -2,7 +2,7 @@
 set -eu
 PROJECT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 DASHBOARD_PYTHON=${DASHBOARD_PYTHON:-"$HOME/.venvs/lidia-paa-dashboard/bin/python"}
-export PAA_ROOT=${PAA_ROOT:-/home/pepo/Materias/PAA}
+export PAA_ROOT="${PAA_ROOT:-}"
 if [ ! -x "$DASHBOARD_PYTHON" ] && command -v flatpak >/dev/null 2>&1 && flatpak info com.visualstudio.code >/dev/null 2>&1; then
     # El entorno Python 3.13 pertenece al runtime del editor, no al host Python 3.10.
     exec flatpak run --command=sh --env="PAA_ROOT=$PAA_ROOT" \
